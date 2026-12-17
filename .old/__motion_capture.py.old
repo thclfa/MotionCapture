@@ -1,0 +1,280 @@
+import datetime
+import time
+
+import cv2
+import numpy as np
+from dotenv import load_dotenv
+from collections import deque
+
+load_dotenv()
+
+
+def detects_motion(self, current_frame, previous_frame):
+    """Default Detect Motion function"""
+    blur = (5, 5)
+    # convert the current frame to grey scale and apply blur.
+    cv2_current_frame = cv2.cvtColor(current_frame, cv2.COLOR_BGR2GRAY)
+    cv2_current_frame = cv2.GaussianBlur(cv2_current_frame, blur, 0)
+
+    # convert the previous frame to grey scale and apply blur.
+    cv2_previous_frame = cv2.cvtColor(previous_frame, cv2.COLOR_BGR2GRAY)
+    cv2_previous_frame = cv2.GaussianBlur(cv2_previous_frame, blur, 0)
+
+    # Calculate the difference between the current and previous frame.
+    frame_difference = cv2.absdiff(cv2_current_frame, cv2_previous_frame)
+    thresh = cv2.threshold(frame_difference, self.motion_threshold, 255, cv2.THRESH_BINARY)[1]
+
+    if thresh.sum() > 100:
+        return True, cv2_current_frame, cv2_previous_frame
+    return False, cv2_current_frame, cv2_previous_frame
+
+
+class MotionCapture(object):
+    cap = None
+    motion_threshold = 1.0
+    detects_motion = detects_motion
+
+    def __init__(self, camera_id, target_fps=30):
+        buffer_length = target_fps * 60 * 5  # roughly 5 minutes of footage assuming fps is gud
+
+        self.index = 0
+        self.buffer = deque(maxlen=buffer_length)
+        self.camera_id = camera_id
+
+    def start(self, camera_id, detect_motion_function=None):
+        """
+
+        :return:
+        """
+        previous_frame = None
+
+        try:
+            while True:
+                ret, current_frame = self.cap.read()
+                if not ret:
+                    try:
+                        self.cap = cv2.VideoCapture(camera_id)
+                    except Exception as e:
+                        pass
+                    continue
+
+                motion_detected, _current_frame, _previous_frame = detect_motion_function(current_frame, previous_frame)
+
+                self.buffer.append((datetime.datetime.now(), current_frame))
+                self.main(motion_detected, current_frame, previous_frame)
+                previous_frame = current_frame
+        except KeyboardInterrupt:
+            pass
+
+        self.stop()
+
+    def stop(self):
+        self.cap.release()
+
+    def main(self, motion_detected, current_frame, previous_frame):
+
+        if motion_detected:
+            pass
+
+
+# import os
+# import time
+# from collections import deque
+# from datetime import datetime, timedelta
+#
+# import cv2
+# import numpy as np
+# from PIL import Image, ImageDraw, ImageFont, ImageChops
+# from dotenv import load_dotenv
+#
+# from utils import get_or_create_path
+#
+# load_dotenv()
+#
+# CAMERA_ID = int(os.getenv('CAMERA_ID', 0))
+# DEVICE_NAME = os.getenv('DEVICE_NAME', 'Unknown Device')
+# LOCATION_NAME = os.getenv('LOCATION_NAME', 'Unknown Location')
+# MINIMUM_CONFIDENCE = float(os.getenv('MINIMUM_CONFIDENCE', 0.5))
+#
+# # Initialize classifier
+# net = cv2.dnn.readNet(os.getenv('MODEL_FILE'), os.getenv('MODEL_CONFIG_FILE'))
+# capture_classes = [0]  # What kinds of things are we looking for?
+#
+# with open(os.getenv('CLASS_NAMES_FILE'), "r") as f:
+#     classes = [line.strip() for line in f.readlines()]
+#
+# layer_names = net.getLayerNames()
+# output_layers = [layer_names[i - 1] for i in net.getUnconnectedOutLayers().flatten()]
+#
+# # Initialize the camera
+# font = ImageFont.truetype('C:/Windows/Fonts/Consola.ttf', 12)
+# cap = cv2.VideoCapture(CAMERA_ID)
+#
+# # Set up the rolling buffer
+# frame_rate = int(os.getenv("DESIRED_FRAME_RATE", 15))  # Approximate frame rate of your camera (framerate is wrong)
+# frame_duration = 1.0 / frame_rate
+# grace_period = int(os.getenv("GRACE_PERIOD_SECONDS", 30))  # Grace period in seconds
+# grace_period_delta = timedelta(seconds=grace_period)
+# buffer_length = grace_period * frame_rate
+# rolling_buffer = deque(maxlen=buffer_length)  # This holds the last 'grace_period' seconds of frames
+#
+# # STATE GLOBALS DO NOT CHANGE THESE
+# out = None
+# is_recording = False
+# last_motion_at = None
+# current_motion_start = None
+# current_time = None
+# temp_filename = None
+# output_video = None
+# print("Starting Motion Capture.")
+#
+# last_frame = Image.fromarray([])
+#
+# while True:
+#     loop_start_time = time.time()
+#
+#     # Try to read the cameras frame
+#     ret, frame = cap.read()
+#
+#     # Bootleg find the camera fix (will pump the console with errors though)
+#     if not ret:
+#         try:
+#             cap = cv2.VideoCapture(CAMERA_ID)
+#             print("Camera has been reconnected.")
+#         except Exception as e:
+#             pass
+#         continue
+#
+#     height, width, channels = frame.shape
+#     current_time = datetime.now()
+#
+#     # Capture Motion
+#     # Detecting objects
+#     blob = cv2.dnn.blobFromImage(frame, 0.00392, (416, 416), (0, 0, 0), True, crop=False)
+#
+#     net.setInput(blob)
+#     outs = net.forward(output_layers)
+#
+#     # Convert the frame to PIL Image for tracking difference
+#     frame_pil = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY))  # cv2.COLOR_BGR2RGB
+#     draw = ImageDraw.Draw(frame_pil)
+#     difference = ImageChops.difference(frame_pil, last_frame).
+#
+#     datetime_stamp = current_time.strftime("%Y-%m-%d %H:%M:%S")
+#
+#     # class_ids = []
+#     # confidences = []
+#     # boxes = []
+#     #
+#     # start_recording = False
+#     # motion_detected = False
+#     #
+#     # # for out in outs:
+#     #     for detection in out:
+#     #         scores = detection[5:]
+#     #         class_id = np.argmax(scores)
+#     #         confidence = scores[class_id]
+#     #
+#     #         if class_id in capture_classes and confidence > MINIMUM_CONFIDENCE:
+#     #             # Object detected
+#     #             center_x, center_y = int(detection[0] * width), int(detection[1] * height)  # Center point of object
+#     #             w, h = int(detection[2] * width), int(detection[3] * height)  # Object dimensions
+#     #             x, y = int(center_x - w / 2), int(center_y - h / 2)  # Rectangle coordinates
+#     #
+#     #             # Store our data
+#     #             boxes.append([x, y, w, h])
+#     #             confidences.append(float(confidence))
+#     #             class_ids.append(class_id)
+#     #
+#     #             # Motion Detection
+#     #             motion_detected = True
+#     #             last_motion_at = current_time
+#     #
+#     #             if current_motion_start is None:
+#     #                 # Set starting time for the motion
+#     #                 start_recording = True
+#     #
+#     # # Generate our indexes from content
+#     # indexes = cv2.dnn.NMSBoxes(boxes, confidences, 0.5, 0.4)
+#     #
+#     #
+#     # # Draw bounding boxes with class names for tracked objects
+#     # for i in range(len(boxes)):
+#     #     if i in indexes:
+#     #         x, y, w, h = boxes[i]
+#     #         class_name = str(classes[class_ids[i]])
+#     #         draw.rectangle([x, y, x + w, y + h], outline=(0, 255, 0), width=2)
+#     #         draw.text((x + 5, y + 5), class_name, fill=(0, 255, 0), font=font)
+#
+#     # Draw Info Box
+#     info_text = f"Date/Time: {datetime_stamp}\nDevice: {DEVICE_NAME}\nLocation: {LOCATION_NAME}"
+#     draw.multiline_text((5, 5), info_text, font=font, fill=(0, 0, 255))
+#
+#     # Convert back to OpenCV image and return
+#     frame = cv2.cvtColor(np.array(frame_pil), cv2.COLOR_RGB2BGR)
+#
+#     # Add formatted frame to the buffer
+#     rolling_buffer.append((datetime.now(), frame))
+#
+#     # Start recording, write the current buffer into the video
+#     if start_recording:
+#         print("Recording Start.")
+#         is_recording = True
+#         current_motion_start = current_time
+#
+#         # Initialize video writer
+#         fourcc = cv2.VideoWriter_fourcc(*'XVID')
+#         temp_filename = os.path.join(get_or_create_path("recordings"), '.active_recording_%s' % CAMERA_ID)
+#         out = cv2.VideoWriter(temp_filename, fourcc, frame_rate, (width, height))
+#
+#         # # Write buffered (pre-event) frames
+#         # for _, buf_frame in rolling_buffer:
+#         #     out.write(buf_frame)
+#         # Empty the buffer into the new recording
+#         while rolling_buffer:
+#             _, buf_frame = rolling_buffer.popleft()
+#             out.write(buf_frame)
+#
+#     # If recording, write to current video stream
+#     if is_recording:
+#         out.write(frame)
+#
+#         # If the grace period has expired, stop recording
+#         if current_time - last_motion_at > grace_period_delta:
+#             print("Recording Stopped.")
+#             file_name = "%s_S%s_E%s.avi" % (
+#                 current_time.strftime('%Y-%m-%d'),
+#                 current_motion_start.strftime('%H-%M-%D'),
+#                 current_time.strftime('%H-%M-%D')
+#             )
+#             final_filename = get_or_create_path("recordings", file_name)
+#
+#             out.release()
+#             current_motion_start = None
+#             last_motion_at = None
+#             is_recording = False
+#
+#             # Rename from temp filename
+#             os.rename(temp_filename, final_filename)
+#
+#         # Only update the display while motion is being recorded
+#         cv2.imshow(f'#{CAMERA_ID} - Motion Capture', frame)
+#
+#     # Frame freeze not needed 'yet' as this unoptimized mess couldn't dream of reaching the desired framerate while
+#     # recording.
+#     # # Calculate remaining time for this frame and wait
+#     # elapsed_time = time.time() - loop_start_time
+#     # remaining_time = frame_duration - elapsed_time
+#     # if remaining_time > 0:
+#     #     time.sleep(remaining_time)
+#
+#     # Close if user presses Q or something
+#     if cv2.waitKey(1) & 0xFF == ord('q'):
+#         break
+#
+# # Cleanup outside the loop
+# cap.release()
+#
+# if out:
+#     out.release()
+#     out = None

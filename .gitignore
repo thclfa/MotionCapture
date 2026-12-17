@@ -1,24 +1,43 @@
-# Environment
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Environment variables
 .env
 
-# Data and model files
-/data/*
-
-# Recordings and temp files
-/recordings/*
-/ffmpeg_buffer/*
-
-# SSL certificates
-*.pem
+# Database
+*.db
+users.db
 
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
 *.pyo
-/venv/
+*.pyd
+.Python
+*.so
+
+# Flask / instance
+instance/
+
+# SSL certs (don't commit private keys)
+*.pem
+*.key
+*.crt
 
 # IDE
-/.idea/
+.vscode/
+.idea/
+*.swp
 
-# Old/backup files
-/.old/
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Recordings / temp from your camera code
+.buffer
+recordings/

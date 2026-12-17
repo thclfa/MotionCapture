@@ -1,0 +1,102 @@
+# import os
+# import time
+# from collections import deque
+# from datetime import datetime, timedelta
+#
+# import cv2
+# import numpy as np
+# from PIL import Image, ImageDraw, ImageFont, ImageChops
+# from dotenv import load_dotenv
+#
+# from utils import get_or_create_path
+#
+# load_dotenv()
+#
+# CAMERA_ID = int(os.getenv('CAMERA_ID', 0))
+# DEVICE_NAME = os.getenv('DEVICE_NAME', 'Unknown Device')
+# LOCATION_NAME = os.getenv('LOCATION_NAME', 'Unknown Location')
+#
+# # Initialize the camera
+# font = ImageFont.truetype('C:/Windows/Fonts/Consola.ttf', 12)
+# cap = cv2.VideoCapture(CAMERA_ID)
+#
+# # Set up the rolling buffer
+# frame_rate = int(os.getenv("DESIRED_FRAME_RATE", 15))  # Approximate frame rate of your camera (framerate is wrong)
+# frame_duration = 1.0 / frame_rate
+# grace_period = int(os.getenv("GRACE_PERIOD_SECONDS", 30))  # Grace period in seconds
+# grace_period_delta = timedelta(seconds=grace_period)
+# buffer_length = frame_rate * 160
+# rolling_buffer = deque(maxlen=buffer_length)  # This holds the last 'grace_period' seconds of frames
+#
+#
+# last_frame = Image.fromarray([])
+#
+# _net = None
+#
+# def get_classifier():
+#     # Initialize classifier
+#     if not hasattr(get_classifier, "net"):
+#         model_file = os.getenv('MODEL_FILE')
+#         model_config_file = os.getenv('MODEL_CONFIG_FILE')
+#
+#         if model_file is None or model_config_file is None:
+#             raise ValueError("Environment variables for MODEL_FILE or MODEL_CONFIG_FILE are not set")
+#
+#         get_classifier.net = cv2.dnn.readNet(model_file, model_config_file)
+#         get_classifier.classes = ['class1', 'class2', 'class3']  # Replace with actual class names
+#         get_classifier.layer_names = get_classifier.net.getLayerNames()
+#         get_classifier.output_layers = [get_classifier.layer_names[i - 1] for i in get_classifier.net.getUnconnectedOutLayers().flatten()]
+#
+#     return get_classifier.net, get_classifier.classes, get_classifier.layer_names, get_classifier.output_layers
+#
+# def capture_classes(height, width, frame, capture_classes=None):
+#     """
+#
+#     :param height:
+#     :param width:
+#     :param frame:
+#     :param capture_classes:
+#     :return:
+#     """
+#     # Get the classifiers
+#     net, classes, layer_names, output_layers = get_classifier()
+#     minimum_confidence = float(os.getenv('MINIMUM_CONFIDENCE', 0.5))
+#
+#     blob = cv2.dnn.blobFromImage(frame, 0.00392, (416, 416), (0, 0, 0), True, crop=False)
+#     net.setInput(blob)
+#     outs = net.forward(output_layers)
+#
+#     # Output variables
+#     class_ids = []
+#     confidences = []
+#     boxes = []
+#     motion_detected = False
+#
+#     for out in outs:
+#         for detection in out:
+#             scores = detection[5:]
+#             class_id = np.argmax(scores)
+#             confidence = scores[class_id]
+#
+#             if class_id in capture_classes and confidence > minimum_confidence:
+#                 # Object detected
+#                 center_x, center_y = int(detection[0] * width), int(detection[1] * height)  # Center point of object
+#                 w, h = int(detection[2] * width), int(detection[3] * height)  # Object dimensions
+#                 x, y = int(center_x - w / 2), int(center_y - h / 2)  # Rectangle coordinates
+#
+#                 # Store our data
+#                 boxes.append([x, y, w, h])
+#                 confidences.append(float(confidence))
+#                 class_ids.append(class_id)
+#
+#                 # Motion Detection
+#                 motion_detected = True
+#
+#     # Generate our indexes from content
+#     indexes = cv2.dnn.NMSBoxes(boxes, confidences, 0.5, 0.4)
+#
+#     return motion_detected, (confidences, class_ids, boxes, indexes)
+#
+#
+# def main():
+#

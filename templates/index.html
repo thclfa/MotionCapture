@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>It hurts when IP</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="dark-mode">
+
+<div id="chat-container">
+    <div id="chat-window">
+        <img id="video-stream">
+        <table id="chat-messages"></table>
+    </div>
+    <div id="input-container">
+        <input type="text" id="message-input" placeholder="Message" onkeypress="handleKeyPress(event)">
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='stream.js') }}"></script>
+    
+</script>
+</body>
+</html>

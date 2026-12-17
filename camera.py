@@ -1,5 +1,6 @@
 import math
 import threading
+import logging
 from abc import abstractmethod, ABC
 from collections import deque
 from dataclasses import dataclass, field
@@ -10,6 +11,8 @@ import os
 import time
 import datetime
 import numpy as np
+
+log = logging.getLogger(__name__)
 
 CAMERAS_IN_USE = set([])
 
@@ -88,7 +91,7 @@ class Camera(ABC):
         self.capture = cv2.VideoCapture(self.camera_id)
 
         if not self.capture.isOpened():
-            print(f"[SKIP] Camera {self.camera_id} ({self.camera_name}) is not available.")
+            log.warning(f"[SKIP] Camera {self.camera_id} ({self.camera_name}) is not available.")
             return
 
         CAMERAS_IN_USE.add(self)
@@ -106,7 +109,7 @@ class Camera(ABC):
                 self.ret, self.raw_frame = self.capture.read()
 
                 if not self.ret:
-                    print(f"Frame read failed. Reinitializing camera '({self.camera_id}) {self.camera_name}'...")
+                    log.error(f"Frame read failed. Reinitializing camera '({self.camera_id}) {self.camera_name}'...")
                     self.capture.release()
                     self.capture = cv2.VideoCapture(self.camera_id)
                     continue
@@ -153,16 +156,16 @@ class Camera(ABC):
 
                     # Check if window is closed (returns < 0 if closed)
                     if cv2.getWindowProperty('Camera', cv2.WND_PROP_VISIBLE) < 1:
-                        print("Window closed. Exiting...")
+                        log.info("Window closed. Exiting...")
                         break
 
                 # Exit if 'q' is pressed or window is closed
                 if show_window and cv2.waitKey(1) & 0xFF == ord('q'):
-                    print("Pressed 'q'. Exiting...")
+                    log.info("Pressed 'q'. Exiting...")
                     break
 
         except KeyboardInterrupt:
-            print("Keyboard interrupt. Exiting...")
+            log.exception("Keyboard interrupt. Exiting...")
 
         finally:
             self.capture.release()
@@ -177,7 +180,7 @@ class Camera(ABC):
             self.capture.release()
         # Export any pending recording before clearing
         if hasattr(self, '_is_recording') and self._is_recording and self.buffer_recording:
-            print(f"[{self.camera_name}] Exporting pending recording before shutdown...")
+            log.info(f"[{self.camera_name}] Exporting pending recording before shutdown...")
             self._is_recording = False
             self.export_buffer_with_ffmpeg()
 
@@ -194,7 +197,7 @@ class Camera(ABC):
             self._is_recording = True
             # Copy pre-motion buffer to recording buffer
             self.buffer_recording = list(self.buffer_rolling)
-            print(f"[{self.camera_name}] Recording started (pre-buffer: {len(self.buffer_recording)} frames)")
+            log.info(f"[{self.camera_name}] Recording started (pre-buffer: {len(self.buffer_recording)} frames)")
 
         elif motion_detected and hasattr(self, '_is_recording') and self._is_recording:
             # Motion ongoing - append frame to recording
@@ -203,7 +206,7 @@ class Camera(ABC):
         elif not motion_detected and hasattr(self, '_is_recording') and self._is_recording:
             # Motion ended - export and cleanup
             self._is_recording = False
-            print(f"[{self.camera_name}] Recording stopped ({len(self.buffer_recording)} frames)")
+            log.info(f"[{self.camera_name}] Recording stopped ({len(self.buffer_recording)} frames)")
             self.export_buffer_with_ffmpeg()
 
     def _draw_overlay(self, frame):
@@ -260,7 +263,7 @@ class Camera(ABC):
 
 class SecurityCamera(Camera):
     RECORDINGS_DIR = "recordings"
-    TEMP_DIR = "ffmpeg_buffer"
+    TEMP_DIR = ".buffer"
 
     def get_current_filename(self) -> str:
         today_date = datetime.date.today().strftime("%Y_%m_%d")
@@ -269,7 +272,7 @@ class SecurityCamera(Camera):
 
     def export_buffer_with_ffmpeg(self):
         if not self.buffer_recording:
-            print("Buffer is empty.")
+            log.info("Buffer is empty.")
             return
 
         # Ensure directories exist
@@ -288,7 +291,7 @@ class SecurityCamera(Camera):
             frame_list.append((filename, timestamp))
 
         if len(frame_list) < 2:
-            print("Not enough frames to export.")
+            log.info("Not enough frames to export.")
             return
 
         # Compute per-frame durations
@@ -319,12 +322,12 @@ class SecurityCamera(Camera):
         ]
 
         import subprocess
-        print(f"Running FFmpeg ({len(frame_list)} frames)...")
+        log.info(f"Running FFmpeg ({len(frame_list)} frames)...")
         try:
             subprocess.run(cmd, check=True, capture_output=True)
-            print(f"Export complete: {output}")
+            log.info(f"Export complete: {output}")
         except subprocess.CalledProcessError as e:
-            print(f"FFmpeg failed: {e.stderr.decode() if e.stderr else e}")
+            log.error(f"FFmpeg failed: {e.stderr.decode() if e.stderr else e}")
         finally:
             # Clean up temp files
             for f in os.listdir(self.TEMP_DIR):
@@ -380,7 +383,7 @@ class SecurityCameraSystem:
                 cv2.imshow(window_name, grid)
 
                 if cv2.waitKey(1) & 0xFF == ord('q'):
-                    print("Pressed 'q'. Exiting...")
+                    log.info("Pressed 'q'. Exiting...")
                     break
 
         if show_window:
