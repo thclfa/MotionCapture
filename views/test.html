@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en/au">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>It hurts when IP</title>
+    <style>
+
+    :root {
+        --timestamp-color-dark: rgb(128, 128, 128);
+        --message-color-dark: rgb(255, 255, 255);
+        --username-color-dark: rgb(255, 255, 255);
+        --background-color-dark: rgb(25, 25, 25);
+
+        --timestamp-color-light: rgb(128, 128, 128);
+        --message-color-light: rgb(0, 0, 0);
+        --username-color-light: rgb(0, 0, 0);
+        --background-color-light: rgb(255, 255, 255);
+    }
+
+    .dark-mode {
+        --timestamp-color: var(--timestamp-color-dark);
+        --message-color: var(--message-color-dark);
+        --username-color: var(--username-color-dark);
+        --background-color: var(--background-color-dark);
+    }
+
+    .light-mode {
+        --timestamp-color: var(--timestamp-color-light);
+        --message-color: var(--message-color-light);
+        --username-color: var(--username-color-light);
+        --background-color: var(--background-color-light);
+    }
+
+
+    body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+    body, html {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden; /* Prevent scrolling */
+        background-color: var(--background-color);
+    }
+
+    #chat-container {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        border: none; /* Optional: Remove border for full-screen app feel */
+    }
+
+    #chat-window {
+        flex-grow: 1;
+        overflow-y: auto;
+        background-color: #f4f4f4;
+        padding: 10px;
+    }
+
+    #chat-messages {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    #chat-window {
+        background-color: var(--background-color);
+    }
+
+    td.timestamp {
+        color: var(--timestamp-color);
+    }
+
+    td.message {
+        color: var(--message-color);
+    }
+
+    td.username {
+        color: var(--username-color);
+        margin-left: 5px;
+        margin-right: 10px;
+    }
+
+    #input-container {
+        display: flex;
+        padding: 10px;
+        border-top: 1px solid #ddd;
+    }
+
+    #message-input {
+        flex-grow: 1;
+        padding: 10px;
+        border: 1px solid #ddd;
+        margin-right: 10px;
+    }
+
+    #send-message {
+        padding: 10px 20px;
+    }
+
+    /* Responsive Design */
+    @media (min-width: 600px) {
+        #chat-container {
+            width: 80vw;
+            height: 80vh;
+            margin: 5vh auto;
+        }
+    }
+</style>
+
+</head>
+<body class="dark-mode">
+
+<div id="chat-container">
+    <div id="chat-window">
+        <table id="chat-messages">
+        </table>
+    </div>
+    <div id="input-container">
+        <input type="text" id="message-input" placeholder="Type your message..." onkeypress="handleKeyPress(event)">
+        <button id="send-message" onclick="sendMessage()">Send</button>
+        <input id="csrf_token" value="{{ csrf_token }}" hidden/>
+    </div>
+</div>
+
+</body>
+<script src="https://code.jquery.com/jquery-3.7.1.slim.min.js" integrity="sha256-kmHvs0B+OpCW5GVHUNjv9rOmY0IvSIRcf7zGUDTDQM8=" crossorigin="anonymous"></script>
+<script>
+    const wsProtocol = (window.location.protocol === 'https:') ? 'wss:' : 'ws:';
+    const wsHost = window.location.host;
+    const ws = new WebSocket(`${wsProtocol}//${wsHost}/websocket`);
+    const $chatMessages = $('#chat-messages');
+
+    ws.onmessage = function(event) {
+        if (typeof event.data === 'string') {  // Text data
+            const data = JSON.parse(event.data);
+            $chatMessages.append(`
+                <tr>
+                    <td class="timestamp">${data.timestamp}</td>
+                    <td class="username">${data.username}</td>
+                    <td class="message">${data.message}</td>
+                </tr>
+            `);
+
+            // Save the message in local data
+            saveMessage(data);
+
+        } else if (event.data instanceof Blob) {  // Binary data (file)
+            const url = URL.createObjectURL(event.data);
+            const downloadLink = document.createElement('a');
+            downloadLink.href = url;
+            downloadLink.download = "received_file";  // You can add logic to name the file
+            downloadLink.textContent = "Download file";
+            $chatMessages.appendChild(downloadLink);
+
+            // saveFile(file);
+        }
+    };
+
+    function sendMessage() {
+        const input = document.getElementById('message-input');
+        ws.send(input.value);
+        input.value = '';
+    }
+
+    function sendFile() {
+        const maxFileSize = 1024 * 1024 * 1024  // 1gb max limit
+        const fileInput = document.getElementById('file-input');
+        const file = fileInput.files[0];
+        if (file && file.size <= maxFileSize) {
+            ws.send(file);
+        }
+    }
+
+    function handleKeyPress(event) {
+        if (event.keyCode === 13) { // 13 is the Enter key
+            sendMessage();
+        }
+    }
+
+    window.onload = function () {
+        // Load all stored messages :D
+        loadMessages();
+    }
+
+    function saveMessage(data) {
+        let messages = JSON.parse(localStorage.getItem('chatMessages')) || [];
+        messages.push(data);
+        localStorage.setItem('chatMessages', JSON.stringify(messages));
+    }
+
+    function loadMessages() {
+        let messages = JSON.parse(localStorage.getItem('chatMessages')) || [];
+        messages.forEach(data => {
+            const chat = document.getElementById('chat-messages');
+            $chatMessages.append(`
+                <tr>
+                    <td class="timestamp">${data.timestamp}</td>
+                    <td class="username">${data.username}</td>
+                    <td class="message">${data.message}</td>
+                </tr>
+            `);
+        });
+    }
+</script>
+</html>

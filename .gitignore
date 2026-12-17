@@ -1,0 +1,24 @@
+# Environment
+.env
+
+# Data and model files
+/data/*
+
+# Recordings and temp files
+/recordings/*
+/ffmpeg_buffer/*
+
+# SSL certificates
+*.pem
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+/venv/
+
+# IDE
+/.idea/
+
+# Old/backup files
+/.old/
